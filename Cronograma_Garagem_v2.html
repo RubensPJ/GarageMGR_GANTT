@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronograma — Sistema de Garagem</title>
+<style>
+  :root {
+    --bg:#f8f7f4;--surface:#fff;--border:rgba(0,0,0,.09);
+    --text:#1a1a18;--muted:#6b6b66;
+    --purple:#534AB7;--teal:#0F6E56;--coral:#D85A30;--blue:#185FA5;--amber:#854F0B;
+  }
+  @media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--surface:#2c2c2a;--border:rgba(255,255,255,.1);--text:#e8e6de;--muted:#9c9a92;}}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+  .header{padding:20px 28px 14px;background:var(--surface);border-bottom:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+  h1{font-size:17px;font-weight:500;}
+  .meta{font-size:12px;color:var(--muted);margin-top:2px;}
+
+  .stats-row{display:flex;gap:0;background:var(--surface);border-bottom:.5px solid var(--border);}
+  .stat-blk{flex:1;padding:12px 20px;border-right:.5px solid var(--border);}
+  .stat-blk:last-child{border-right:none;}
+  .stat-val{font-size:20px;font-weight:500;line-height:1;}
+  .stat-lbl{font-size:11px;color:var(--muted);margin-top:3px;}
+  .stat-sub{font-size:10px;color:var(--muted);opacity:.7;}
+
+  .toolbar{padding:10px 28px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:.5px solid var(--border);background:var(--surface);}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;}
+  .leg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+  .leg-sq{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+  button{background:var(--surface);border:.5px solid var(--border);border-radius:8px;padding:6px 12px;font-size:11px;color:var(--text);cursor:pointer;transition:background .12s;}
+  button:hover{background:var(--bg);}
+
+  .main{padding:20px 28px;overflow-x:auto;}
+  .gantt-wrap{background:var(--surface);border:.5px solid var(--border);border-radius:12px;overflow:hidden;min-width:900px;}
+
+  .g-row{display:grid;grid-template-columns:200px 1fr;border-bottom:.5px solid var(--border);}
+  .g-row:last-child{border-bottom:none;}
+  .g-left{border-right:.5px solid var(--border);overflow:hidden;}
+
+  .hdr-left{padding:5px 12px;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;background:var(--bg);display:flex;align-items:center;}
+
+  .week-track{display:flex;}
+  .wk-blk{flex:13;display:flex;flex-direction:column;border-right:.5px solid var(--border);overflow:hidden;}
+  .wk-blk:last-child{border-right:none;}
+  .wk-num{font-size:9px;font-weight:600;color:var(--muted);text-align:center;padding:3px 0;background:var(--bg);border-bottom:.5px solid var(--border);}
+  .days-strip{display:flex;}
+  .d-wd{flex:2;font-size:7px;color:var(--muted);text-align:center;padding:2px 0;border-right:.5px solid rgba(0,0,0,.06);}
+  .d-sat{flex:3;font-size:7px;text-align:center;padding:2px 0;background:rgba(83,74,183,.06);color:var(--purple);}
+
+  .month-track{display:flex;}
+  .month-blk{flex:52;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:var(--muted);padding:4px 0;border-right:.5px solid var(--border);}
+  .month-blk:nth-child(1){background:rgba(30,158,117,.07);}
+  .month-blk:nth-child(2){background:rgba(24,95,165,.07);}
+  .month-blk:nth-child(3){background:rgba(216,90,48,.07);}
+  .month-blk:nth-child(4){background:rgba(83,74,183,.07);}
+
+  .phase-left{padding:5px 12px;display:flex;align-items:center;font-size:10px;font-weight:600;letter-spacing:.2px;height:26px;}
+  .phase-right{position:relative;height:26px;}
+
+  .task-left{padding:0 12px;display:flex;align-items:center;height:34px;font-size:11px;cursor:pointer;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;transition:background .1s;}
+  .task-left:hover{background:var(--bg);color:var(--purple);}
+  .task-right{position:relative;height:34px;}
+
+  .t-bar{position:absolute;top:5px;bottom:5px;border-radius:4px;display:flex;align-items:center;overflow:hidden;transition:filter .1s;}
+  .t-bar:hover{filter:brightness(1.1);}
+  .t-bar-lbl{font-size:9px;color:rgba(255,255,255,.85);padding:0 7px;white-space:nowrap;font-weight:500;}
+
+  .phase-band{position:absolute;top:4px;bottom:4px;border-radius:3px;}
+
+  .wk-stripe{position:absolute;top:0;bottom:0;}
+
+  .tip{position:fixed;background:var(--surface);border:.5px solid var(--border);border-radius:8px;padding:9px 13px;font-size:11px;z-index:100;pointer-events:none;display:none;max-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.1);}
+  .tip strong{display:block;margin-bottom:3px;font-size:12px;}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:200;}
+  .modal.open{display:flex;}
+  .modal-card{background:var(--surface);border-radius:12px;padding:22px;width:340px;border:.5px solid var(--border);}
+  .modal-card h3{font-size:14px;font-weight:500;margin-bottom:14px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;}
+  .field input,.field select{width:100%;padding:7px 10px;border:.5px solid var(--border);border-radius:8px;font-size:12px;background:var(--bg);color:var(--text);}
+  .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+  .btn-save{background:var(--text);color:var(--surface);border:none;border-radius:8px;padding:7px 16px;font-size:12px;cursor:pointer;}
+
+  @media print{.toolbar,.stats-row button,.modal{display:none!important;}.main{padding:0;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Cronograma — Sistema de Garagem de Miniaturas</h1>
+    <div class="meta">Ritmo: 2h/dia útil (seg–sex) · 3h/sábado · 13h/semana</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    <button onclick="window.print()">Imprimir / PDF</button>
+    <button onclick="exportCSV()">Exportar CSV</button>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-blk">
+    <div class="stat-val">16 semanas</div>
+    <div class="stat-lbl">Duração total</div>
+    <div class="stat-sub">~4 meses corridos</div>
+  </div>
+  <div class="stat-blk">
+    <div class="stat-val">208 horas</div>
+    <div class="stat-lbl">Total de horas</div>
+    <div class="stat-sub">mesmo escopo</div>
+  </div>
+  <div class="stat-blk">
+    <div class="stat-val">13h / semana</div>
+    <div class="stat-lbl">Ritmo semanal</div>
+    <div class="stat-sub">5×2h + 1×3h</div>
+  </div>
+  <div class="stat-blk">
+    <div class="stat-val">23 tarefas</div>
+    <div class="stat-lbl">Em 7 fases</div>
+    <div class="stat-sub">clique para editar</div>
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="legend">
+    <div class="leg"><div class="leg-sq" style="background:#534AB7"></div>Infraestrutura</div>
+    <div class="leg"><div class="leg-sq" style="background:#0F6E56"></div>CRUD</div>
+    <div class="leg"><div class="leg-sq" style="background:#D85A30"></div>Páginas</div>
+    <div class="leg"><div class="leg-sq" style="background:#185FA5"></div>Integração</div>
+    <div class="leg"><div class="leg-sq" style="background:#854F0B"></div>Finalização</div>
+  </div>
+  <div style="margin-left:auto;font-size:11px;color:var(--muted)">Barras = semanas · Sáb em roxo claro</div>
+</div>
+
+<div class="main">
+  <div class="gantt-wrap" id="gantt"></div>
+</div>
+
+<div id="tip" class="tip"></div>
+
+<div class="modal" id="modal">
+  <div class="modal-card">
+    <h3>Editar tarefa</h3>
+    <div class="field"><label>Nome da tarefa</label><input type="text" id="ed-name"></div>
+    <div class="field"><label>Início (dia original 1–30)</label><input type="number" id="ed-start" min="1" max="30"></div>
+    <div class="field"><label>Duração (dias originais)</label><input type="number" id="ed-dur" min="1" max="20"></div>
+    <div class="field"><label>Categoria</label>
+      <select id="ed-cat">
+        <option>Infraestrutura</option><option>CRUD</option><option>Páginas</option>
+        <option>Integração</option><option>Finalização</option>
+      </select>
+    </div>
+    <div class="mbtns">
+      <button onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveEdit()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const H_WD=2, H_SAT=3, H_WEEK=13, H_DAY=8, TOTAL_H=208, WEEKS=16;
+const COLORS={"Infraestrutura":"#534AB7","CRUD":"#0F6E56","Páginas":"#D85A30","Integração":"#185FA5","Finalização":"#854F0B"};
+const MONTH_BG=["rgba(30,158,117,.06)","rgba(24,95,165,.06)","rgba(216,90,48,.06)","rgba(83,74,183,.06)"];
+
+let editIdx=-1, allTasks=[];
+
+const phases=[
+  {label:"Fase 1 — Setup & autenticação",tasks:[
+    {name:"Next.js + Supabase + Vercel",   cat:"Infraestrutura",s:1, d:1},
+    {name:"Auth admin (login, sessão)",    cat:"Infraestrutura",s:2, d:1},
+    {name:"Auth cliente (cadastro, login)",cat:"Infraestrutura",s:3, d:2},
+  ]},
+  {label:"Fase 2 — CRUD de clientes",tasks:[
+    {name:"Modelo de dados (Supabase)",    cat:"CRUD",s:5, d:1},
+    {name:"Listagem + busca (admin)",      cat:"CRUD",s:6, d:1},
+    {name:"Cadastro + edição de cliente",  cat:"CRUD",s:6, d:2},
+  ]},
+  {label:"Fase 3 — CRUD de miniaturas",tasks:[
+    {name:"Upload de foto (Storage)",      cat:"CRUD",s:8, d:1},
+    {name:"Cadastro: modelo, categoria",   cat:"CRUD",s:8, d:2},
+    {name:"Vinculação miniatura → cliente",cat:"CRUD",s:10,d:1},
+    {name:"Listagem por cliente (admin)",  cat:"CRUD",s:11,d:1},
+  ]},
+  {label:"Fase 4 — Página do cliente",tasks:[
+    {name:"Dashboard: miniaturas",         cat:"Páginas",s:12,d:2},
+    {name:"Solicitar envio (formulário)",  cat:"Páginas",s:14,d:1},
+    {name:"Acompanhar pedidos + rastreio", cat:"Páginas",s:15,d:1},
+  ]},
+  {label:"Fase 5 — Página admin",tasks:[
+    {name:"Lista de pedidos pendentes",    cat:"Páginas",s:16,d:1},
+    {name:"Aprovar / rejeitar pedido",     cat:"Páginas",s:17,d:1},
+    {name:"Filtros, busca e status",       cat:"Páginas",s:18,d:2},
+  ]},
+  {label:"Fase 6 — Integração Super Frete",tasks:[
+    {name:"Calcular frete (/calculator)",  cat:"Integração",s:20,d:1},
+    {name:"Criar pedido (/orders)",        cat:"Integração",s:21,d:1},
+    {name:"Download etiqueta PDF",         cat:"Integração",s:22,d:1},
+    {name:"Salvar rastreio + notif.",      cat:"Integração",s:23,d:1},
+  ]},
+  {label:"Fase 7 — Testes & deploy",tasks:[
+    {name:"Testes fluxo ponta a ponta",   cat:"Finalização",s:24,d:1},
+    {name:"Ajustes de UI e responsivo",    cat:"Finalização",s:24,d:2},
+    {name:"Deploy produção + domínio",     cat:"Finalização",s:26,d:1},
+  ]},
+];
+
+const startH=t=>(t.s-1)*H_DAY;
+const durH=t=>t.d*H_DAY;
+const lp=t=>(startH(t)/TOTAL_H*100).toFixed(3)+'%';
+const wp=t=>(durH(t)/TOTAL_H*100).toFixed(3)+'%';
+const durW=t=>(durH(t)/H_WEEK).toFixed(1);
+
+function buildWeekHeader(){
+  const wrap=document.createElement('div');
+  wrap.className='week-track';
+  // Month super-row
+  const mrow=document.createElement('div');
+  mrow.style.cssText='display:flex;position:absolute;top:0;left:0;right:0;height:100%;pointer-events:none;';
+  for(let m=0;m<4;m++){
+    const mb=document.createElement('div');
+    mb.style.cssText=`flex:4;background:${MONTH_BG[m]};`;
+    mrow.appendChild(mb);
+  }
+  // Week blocks
+  for(let w=1;w<=WEEKS;w++){
+    const blk=document.createElement('div');
+    blk.className='wk-blk';
+    const wn=document.createElement('div');
+    wn.className='wk-num';
+    wn.textContent='S'+w+(w%4===0?' ●':'');
+    blk.appendChild(wn);
+    const ds=document.createElement('div');
+    ds.className='days-strip';
+    ['S','T','Q','Q','S'].forEach(l=>{
+      const d=document.createElement('div');d.className='d-wd';d.textContent=l;ds.appendChild(d);
+    });
+    const sat=document.createElement('div');sat.className='d-sat';sat.textContent='Sáb';ds.appendChild(sat);
+    blk.appendChild(ds);
+    wrap.appendChild(blk);
+  }
+  return wrap;
+}
+
+function addStripes(el){
+  for(let w=0;w<WEEKS;w++){
+    const s=document.createElement('div');
+    s.className='wk-stripe';
+    const pct=(w/WEEKS*100).toFixed(3);
+    const wi=(1/WEEKS*100).toFixed(3);
+    const mi=Math.floor(w/4);
+    s.style.cssText=`left:${pct}%;width:${wi}%;background:${MONTH_BG[mi]};`;
+    el.appendChild(s);
+  }
+}
+
+function render(){
+  allTasks=[];
+  phases.forEach(ph=>ph.tasks.forEach(t=>allTasks.push(t)));
+  const g=document.getElementById('gantt');
+  g.innerHTML='';
+
+  // Header
+  const hRow=document.createElement('div');hRow.className='g-row';
+  const hL=document.createElement('div');hL.className='g-left hdr-left';hL.textContent='Tarefa / fase';
+  hRow.appendChild(hL);
+  const hR=document.createElement('div');
+  hR.style.cssText='position:relative;';
+  hR.appendChild(buildWeekHeader());
+  hRow.appendChild(hR);
+  g.appendChild(hRow);
+
+  // Month labels row
+  const mRow=document.createElement('div');mRow.className='g-row';
+  const mL=document.createElement('div');mL.className='g-left hdr-left';mL.textContent='';
+  mRow.appendChild(mL);
+  const mR=document.createElement('div');
+  mR.className='month-track';
+  ['Mês 1 (sem 1–4)','Mês 2 (sem 5–8)','Mês 3 (sem 9–12)','Mês 4 (sem 13–16)'].forEach(lbl=>{
+    const mb=document.createElement('div');mb.className='month-blk';mb.textContent=lbl;
+    mR.appendChild(mb);
+  });
+  mRow.appendChild(mR);
+  g.appendChild(mRow);
+
+  let idx=0;
+  phases.forEach(ph=>{
+    const color=COLORS[ph.tasks[0]?.cat]||'#888';
+
+    // Phase row
+    const pRow=document.createElement('div');pRow.className='g-row';
+    pRow.style.background=color+'12';
+    const pL=document.createElement('div');
+    pL.className='g-left phase-left';
+    pL.style.color=color;
+    pL.textContent=ph.label;
+    pRow.appendChild(pL);
+    const pR=document.createElement('div');
+    pR.className='phase-right';
+    addStripes(pR);
+    const minS=Math.min(...ph.tasks.map(t=>t.s));
+    const maxE=Math.max(...ph.tasks.map(t=>t.s+t.d-1));
+    const band=document.createElement('div');
+    band.className='phase-band';
+    band.style.cssText=`left:${((minS-1)*H_DAY/TOTAL_H*100).toFixed(2)}%;`+
+      `width:${((maxE-minS+1)*H_DAY/TOTAL_H*100).toFixed(2)}%;`+
+      `background:${color}22;border-left:2.5px solid ${color}88;`;
+    pR.appendChild(band);
+    pRow.appendChild(pR);
+    g.appendChild(pRow);
+
+    // Task rows
+    ph.tasks.forEach(task=>{
+      const ti=idx++;
+      const tRow=document.createElement('div');tRow.className='g-row';
+
+      const tL=document.createElement('div');
+      tL.className='g-left task-left';
+      tL.textContent=task.name;
+      tL.title=task.name;
+      tL.onclick=()=>openModal(ti);
+      tRow.appendChild(tL);
+
+      const tR=document.createElement('div');
+      tR.className='task-right';
+      addStripes(tR);
+
+      const bar=document.createElement('div');
+      bar.className='t-bar';
+      bar.style.cssText=`left:${lp(task)};width:${wp(task)};background:${color};`;
+      if(durH(task)>=24){
+        const lbl=document.createElement('span');
+        lbl.className='t-bar-lbl';
+        lbl.textContent=durH(task)+'h · '+durW(task)+'sem';
+        bar.appendChild(lbl);
+      }
+      bar.onmouseenter=e=>{
+        const tip=document.getElementById('tip');
+        tip.style.display='block';
+        tip.innerHTML=`<strong>${task.name}</strong>`+
+          `<span style="color:var(--muted)">${durH(task)}h &nbsp;·&nbsp; ${durW(task)} semanas<br>${task.cat}</span>`;
+        tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+10)+'px';
+      };
+      bar.onmousemove=e=>{
+        const tip=document.getElementById('tip');
+        tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY+10)+'px';
+      };
+      bar.onmouseleave=()=>document.getElementById('tip').style.display='none';
+      tR.appendChild(bar);
+      tRow.appendChild(tR);
+      g.appendChild(tRow);
+    });
+  });
+}
+
+function openModal(i){
+  editIdx=i;const t=allTasks[i];
+  document.getElementById('ed-name').value=t.name;
+  document.getElementById('ed-start').value=t.s;
+  document.getElementById('ed-dur').value=t.d;
+  document.getElementById('ed-cat').value=t.cat;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function saveEdit(){
+  const t=allTasks[editIdx];
+  t.name=document.getElementById('ed-name').value;
+  t.s=parseInt(document.getElementById('ed-start').value);
+  t.d=parseInt(document.getElementById('ed-dur').value);
+  t.cat=document.getElementById('ed-cat').value;
+  closeModal();render();
+}
+document.getElementById('modal').onclick=e=>{if(e.target===document.getElementById('modal'))closeModal();};
+
+function exportCSV(){
+  let csv='Fase,Categoria,Tarefa,Início (dia),Duração (dias),Horas,Semanas\n';
+  phases.forEach(ph=>ph.tasks.forEach(t=>{
+    csv+=`"${ph.label}","${t.cat}","${t.name}",${t.s},${t.d},${durH(t)},${durW(t)}\n`;
+  }));
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='Cronograma_Garagem_Semanal.csv';a.click();
+}
+
+render();
+</script>
+</body>
+</html>
